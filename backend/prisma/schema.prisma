@@ -1,0 +1,99 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          UserRole       @default(USER)
+  createdAt     DateTime       @default(now())
+  reservations  Reservation[]
+  notifications Notification[]
+}
+
+model Reservation {
+  id            Int               @id @default(autoincrement())
+  userId        Int
+  serviceId     Int
+  date          DateTime
+  time          String
+  status        ReservationStatus @default(CONFIRMED)
+  paymentStatus PaymentStatus     @default(PENDING)
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service       Service           @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@unique([date, time, serviceId, status])
+}
+
+model Service {
+  id            Int            @id @default(autoincrement())
+  name          String
+  durationMin   Int
+  price         Decimal        @default(0)
+  active        Boolean        @default(true)
+  businessHours BusinessHour[]
+  reservations  Reservation[]
+  blockedDates  BlockedDate[]
+}
+
+model BusinessHour {
+  id        Int      @id @default(autoincrement())
+  serviceId Int
+  weekDay   Int
+  startTime String
+  endTime   String
+  active    Boolean  @default(true)
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+}
+
+model BlockedDate {
+  id        Int       @id @default(autoincrement())
+  date      DateTime
+  reason    String?
+  serviceId Int?
+  service   Service?  @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+}
+
+model Notification {
+  id        Int              @id @default(autoincrement())
+  userId    Int
+  type      NotificationType
+  message   String
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum ReservationStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+enum NotificationType {
+  RESERVATION_CONFIRMED
+  RESERVATION_CANCELLED
+}
